@@ -11,6 +11,7 @@ import (
 	"github.com/bunnyway/terraform-provider-bunnynet/internal/utils"
 	"io"
 	"net/http"
+	"net/url"
 )
 
 type StorageZone struct {
@@ -180,4 +181,44 @@ func (c *Client) DeleteStorageZone(ctx context.Context, id int64) error {
 	}
 
 	return nil
+}
+
+// GetStorageZoneByName returns the storage zone with exactly this name; the API
+// lists zones by a search term, so the answer is filtered to the exact name.
+func (c *Client) GetStorageZoneByName(ctx context.Context, name string) (StorageZone, error) {
+	resp, err := c.doRequest(ctx, http.MethodGet, "/storagezone?search="+url.QueryEscape(name), nil)
+	if err != nil {
+		return StorageZone{}, err
+	}
+
+	defer utils.Drain(resp.Body)
+
+	if resp.StatusCode != http.StatusOK {
+		err := extractErrorMessage(resp)
+		if err != nil {
+			return StorageZone{}, err
+		}
+
+		return StorageZone{}, errors.New("list storage zones failed with " + resp.Status)
+	}
+
+	bodyResp, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return StorageZone{}, err
+	}
+
+	var zones []StorageZone
+
+	err = json.Unmarshal(bodyResp, &zones)
+	if err != nil {
+		return StorageZone{}, err
+	}
+
+	for _, zone := range zones {
+		if zone.Name == name {
+			return zone, nil
+		}
+	}
+
+	return StorageZone{}, fmt.Errorf("storage zone \"%s\" not found", name)
 }

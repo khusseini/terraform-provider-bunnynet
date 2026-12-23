@@ -153,6 +153,7 @@ func (p *BunnynetProvider) DataSources(ctx context.Context) []func() datasource.
 		NewDnsRecordDataSource,
 		NewDnsZoneDataSource,
 		NewRegionDataSource,
+		NewStorageZoneDataSource,
 		NewVideoLanguageDataSource,
 	}
 }

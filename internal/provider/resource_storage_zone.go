@@ -234,7 +234,7 @@ func (r *StorageZoneResource) Create(ctx context.Context, req resource.CreateReq
 		return
 	}
 
-	dataTf, diags := r.convertApiToModel(dataResultApi)
+	dataTf, diags := storageZoneApiToTf(dataResultApi)
 	if diags != nil {
 		resp.Diagnostics.Append(diags...)
 		return
@@ -268,7 +268,7 @@ func (r *StorageZoneResource) Read(ctx context.Context, req resource.ReadRequest
 		return
 	}
 
-	dataTf, diags := r.convertApiToModel(dataApi)
+	dataTf, diags := storageZoneApiToTf(dataApi)
 	if diags != nil {
 		resp.Diagnostics.Append(diags...)
 		return
@@ -307,7 +307,7 @@ func (r *StorageZoneResource) Update(ctx context.Context, req resource.UpdateReq
 		return
 	}
 
-	dataTf, diags := r.convertApiToModel(dataApi)
+	dataTf, diags := storageZoneApiToTf(dataApi)
 	if diags != nil {
 		resp.Diagnostics.Append(diags...)
 		return
@@ -342,7 +342,7 @@ func (r *StorageZoneResource) ImportState(ctx context.Context, req resource.Impo
 		return
 	}
 
-	dataTf, diags := r.convertApiToModel(dataApi)
+	dataTf, diags := storageZoneApiToTf(dataApi)
 	if diags != nil {
 		resp.Diagnostics.Append(diags...)
 		return
@@ -379,7 +379,7 @@ func (r *StorageZoneResource) convertModelToApi(ctx context.Context, dataTf Stor
 	return dataApi
 }
 
-func (r *StorageZoneResource) convertApiToModel(dataApi api.StorageZone) (StorageZoneResourceModel, diag.Diagnostics) {
+func storageZoneApiToTf(dataApi api.StorageZone) (StorageZoneResourceModel, diag.Diagnostics) {
 	var dataTf StorageZoneResourceModel
 	dataTf.Id = types.Int64Value(dataApi.Id)
 	dataTf.Name = types.StringValue(dataApi.Name)
