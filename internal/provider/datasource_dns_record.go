@@ -156,7 +156,8 @@ func (d *DnsRecordDataSource) Read(ctx context.Context, req datasource.ReadReque
 		return
 	}
 
-	zone, err := d.client.GetDnsZone(ctx, data.Zone.ValueInt64())
+	// a record added at the vendor since the cache was filled must be seen, or two matches go unnoticed
+	zone, err := d.client.GetDnsZoneFresh(ctx, data.Zone.ValueInt64())
 	if err != nil {
 		resp.Diagnostics.AddError("Could not fetch DNS zone", err.Error())
 		return

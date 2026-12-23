@@ -18,13 +18,21 @@ import (
 	"github.com/hashicorp/terraform-plugin-go/tftypes"
 )
 
-// readDnsRecord runs the data source against a local server that answers with
-// the records of one zone, and returns what the data source answered.
+// readDnsRecord runs the data source once against a local server that answers
+// with the records of one zone, and returns what the data source answered.
 func readDnsRecord(t *testing.T, zone int64, records []api.DnsRecord, id *int64) (datasource.ReadResponse, string) {
 	t.Helper()
 
+	return dnsRecordReader(t, zone, &records)(id)
+}
+
+// dnsRecordReader returns a function that runs the data source against a local
+// server that answers with the records of one zone as they are when it is called.
+func dnsRecordReader(t *testing.T, zone int64, records *[]api.DnsRecord) func(id *int64) (datasource.ReadResponse, string) {
+	t.Helper()
+
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
-		_ = json.NewEncoder(w).Encode(api.DnsZone{Id: zone, Domain: "example.test", Records: records})
+		_ = json.NewEncoder(w).Encode(api.DnsZone{Id: zone, Domain: "example.test", Records: *records})
 	}))
 	t.Cleanup(server.Close)
 
@@ -35,6 +43,12 @@ func readDnsRecord(t *testing.T, zone int64, records []api.DnsRecord, id *int64)
 	var schemaResp datasource.SchemaResponse
 	ds.Schema(ctx, datasource.SchemaRequest{}, &schemaResp)
 
+	return func(id *int64) (datasource.ReadResponse, string) {
+		return readWith(ctx, ds, schemaResp, zone, id)
+	}
+}
+
+func readWith(ctx context.Context, ds *DnsRecordDataSource, schemaResp datasource.SchemaResponse, zone int64, id *int64) (datasource.ReadResponse, string) {
 	objectType := schemaResp.Schema.Type().TerraformType(ctx).(tftypes.Object)
 	values := map[string]tftypes.Value{}
 	for name, typ := range objectType.AttributeTypes {
@@ -114,5 +128,21 @@ func TestDnsRecordDataSourceReportsNoMatch(t *testing.T) {
 	_, errs := readDnsRecord(t, 9004, nil, nil)
 	if !strings.Contains(errs, "Could not find DNS record") {
 		t.Fatalf("errors %q, want a missing record", errs)
+	}
+}
+
+func TestDnsRecordDataSourceSeesARecordAddedAtTheVendorAfterTheFirstRead(t *testing.T) {
+	records := []api.DnsRecord{{Id: 1, Type: api.DnsRecordTypeA, Name: "www", Value: "192.0.2.1"}}
+	read := dnsRecordReader(t, 9005, &records)
+
+	if _, errs := read(nil); errs != "" {
+		t.Fatalf("errors %q, want none while the zone holds one record", errs)
+	}
+
+	records = append(records, api.DnsRecord{Id: 2, Type: api.DnsRecordTypeA, Name: "www", Value: "192.0.2.2"})
+
+	_, errs := read(nil)
+	if !strings.Contains(errs, "Found more than one DNS record") {
+		t.Fatalf("errors %q, want the record added at the vendor to be seen and refused", errs)
 	}
 }

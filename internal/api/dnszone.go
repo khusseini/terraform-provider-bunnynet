@@ -49,6 +49,14 @@ type dnssecInfo struct {
 
 var dnsCache = memorycache.New[int64, DnsZone]()
 
+// GetDnsZoneFresh reads the zone from the API even when the cache holds it, and
+// stores what it read.
+func (c *Client) GetDnsZoneFresh(ctx context.Context, id int64) (DnsZone, error) {
+	dnsCache.Delete(id)
+
+	return c.GetDnsZone(ctx, id)
+}
+
 func (c *Client) GetDnsZone(ctx context.Context, id int64) (DnsZone, error) {
 	if v, ok := dnsCache.Get(id); ok {
 		tflog.Debug(ctx, fmt.Sprintf("dnsCache.Get(%d)", id))
