@@ -18,6 +18,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
@@ -38,6 +39,7 @@ var _ resource.Resource = &DnsRecordResource{}
 var _ resource.ResourceWithConfigure = &DnsRecordResource{}
 var _ resource.ResourceWithConfigValidators = &DnsRecordResource{}
 var _ resource.ResourceWithImportState = &DnsRecordResource{}
+var _ resource.ResourceWithIdentity = &DnsRecordResource{}
 var _ resource.ResourceWithModifyPlan = &DnsRecordResource{}
 
 func NewDnsRecordResourceResource() resource.Resource {
@@ -324,6 +326,29 @@ func (r *DnsRecordResource) Configure(ctx context.Context, req resource.Configur
 	r.client = client
 }
 
+// DnsRecordIdentityModel is what names a DNS record: the zone it belongs to and its ID.
+type DnsRecordIdentityModel struct {
+	Zone types.Int64 `tfsdk:"zone"`
+	Id   types.Int64 `tfsdk:"id"`
+}
+
+func dnsRecordIdentityOf(data DnsRecordResourceModel) DnsRecordIdentityModel {
+	return DnsRecordIdentityModel{Zone: data.Zone, Id: data.Id}
+}
+
+func (r *DnsRecordResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = identityschema.Schema{
+		Attributes: map[string]identityschema.Attribute{
+			"zone": identityschema.Int64Attribute{
+				RequiredForImport: true,
+			},
+			"id": identityschema.Int64Attribute{
+				RequiredForImport: true,
+			},
+		},
+	}
+}
+
 func (r *DnsRecordResource) ConfigValidators(ctx context.Context) []resource.ConfigValidator {
 	return []resource.ConfigValidator{
 		dnsrecordresourcevalidator.Hostname(),
@@ -394,13 +419,14 @@ func (r *DnsRecordResource) Create(ctx context.Context, req resource.CreateReque
 	}
 
 	tflog.Info(ctx, fmt.Sprintf("created dns record %s %s", mapKeyToValue(dnsRecordTypeMap, dataApi.Type), dataApi.Name))
-	dataTf, diags = dnsRecordApiToTf(ctx, dataApi)
+	dataTf, diags = dnsRecordApiToTf(ctx, dataApi, dataTf.Type)
 	if diags != nil {
 		resp.Diagnostics.Append(diags...)
 		return
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, dnsRecordIdentityOf(dataTf))...)
 }
 
 func (r *DnsRecordResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -422,13 +448,14 @@ func (r *DnsRecordResource) Read(ctx context.Context, req resource.ReadRequest, 
 		return
 	}
 
-	dataTf, diags := dnsRecordApiToTf(ctx, dataApi)
+	dataTf, diags := dnsRecordApiToTf(ctx, dataApi, data.Type)
 	if diags != nil {
 		resp.Diagnostics.Append(diags...)
 		return
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, dnsRecordIdentityOf(dataTf))...)
 }
 
 func (r *DnsRecordResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -450,13 +477,14 @@ func (r *DnsRecordResource) Update(ctx context.Context, req resource.UpdateReque
 		return
 	}
 
-	dataTf, diags := dnsRecordApiToTf(ctx, dataApi)
+	dataTf, diags := dnsRecordApiToTf(ctx, dataApi, data.Type)
 	if diags != nil {
 		resp.Diagnostics.Append(diags...)
 		return
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, dnsRecordIdentityOf(dataTf))...)
 }
 
 func (r *DnsRecordResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -497,13 +525,14 @@ func (r *DnsRecordResource) ImportState(ctx context.Context, req resource.Import
 		return
 	}
 
-	dataTf, diags := dnsRecordApiToTf(ctx, dataApi)
+	dataTf, diags := dnsRecordApiToTf(ctx, dataApi, types.StringNull())
 	if diags != nil {
 		resp.Diagnostics.Append(diags...)
 		return
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, dnsRecordIdentityOf(dataTf))...)
 }
 
 func (r *DnsRecordResource) convertModelToApi(ctx context.Context, dataTf DnsRecordResourceModel) (api.DnsRecord, diag.Diagnostics) {
@@ -547,11 +576,25 @@ func (r *DnsRecordResource) convertModelToApi(ctx context.Context, dataTf DnsRec
 	return dataApi, nil
 }
 
-func dnsRecordApiToTf(ctx context.Context, dataApi api.DnsRecord) (DnsRecordResourceModel, diag.Diagnostics) {
+// dnsRecordTypeFlatten is the type bunny.net stores a CNAME record under when the record is at the apex of the zone.
+const dnsRecordTypeFlatten = 6
+
+// dnsRecordTypeWritten is the type of a record as its writer named it: bunny.net stores a CNAME at the apex of the
+// zone as Flatten, so a record the writer named CNAME keeps that name.
+func dnsRecordTypeWritten(dataApi api.DnsRecord, written types.String) string {
+	typ := mapKeyToValue(dnsRecordTypeMap, dataApi.Type)
+	if dataApi.Type == dnsRecordTypeFlatten && dataApi.Name == "" && written.ValueString() == "CNAME" {
+		return written.ValueString()
+	}
+
+	return typ
+}
+
+func dnsRecordApiToTf(ctx context.Context, dataApi api.DnsRecord, written types.String) (DnsRecordResourceModel, diag.Diagnostics) {
 	var dataTf DnsRecordResourceModel
 	dataTf.Id = types.Int64Value(dataApi.Id)
 	dataTf.Zone = types.Int64Value(dataApi.Zone)
-	dataTf.Type = types.StringValue(mapKeyToValue(dnsRecordTypeMap, dataApi.Type))
+	dataTf.Type = types.StringValue(dnsRecordTypeWritten(dataApi, written))
 	dataTf.Ttl = types.Int64Value(dataApi.Ttl)
 	dataTf.Value = types.StringValue(dataApi.Value)
 	dataTf.Name = types.StringValue(dataApi.Name)

@@ -13,6 +13,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
@@ -32,6 +33,7 @@ var _ resource.Resource = &DnsZoneResource{}
 var _ resource.ResourceWithConfigure = &DnsZoneResource{}
 var _ resource.ResourceWithConfigValidators = &DnsZoneResource{}
 var _ resource.ResourceWithImportState = &DnsZoneResource{}
+var _ resource.ResourceWithIdentity = &DnsZoneResource{}
 var _ resource.ResourceWithModifyPlan = &DnsZoneResource{}
 
 func NewDnsZoneResourceResource() resource.Resource {
@@ -218,6 +220,25 @@ func (r *DnsZoneResource) Schema(ctx context.Context, req resource.SchemaRequest
 	}
 }
 
+// DnsZoneIdentityModel is what names a DNS zone: its ID.
+type DnsZoneIdentityModel struct {
+	Id types.Int64 `tfsdk:"id"`
+}
+
+func dnsZoneIdentityOf(data DnsZoneResourceModel) DnsZoneIdentityModel {
+	return DnsZoneIdentityModel{Id: data.Id}
+}
+
+func (r *DnsZoneResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = identityschema.Schema{
+		Attributes: map[string]identityschema.Attribute{
+			"id": identityschema.Int64Attribute{
+				RequiredForImport: true,
+			},
+		},
+	}
+}
+
 func (r *DnsZoneResource) ConfigValidators(ctx context.Context) []resource.ConfigValidator {
 	return []resource.ConfigValidator{
 		dnszoneresourcevalidator.CustomNameserver(),
@@ -300,6 +321,7 @@ func (r *DnsZoneResource) Create(ctx context.Context, req resource.CreateRequest
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, dnsZoneIdentityOf(dataTf))...)
 }
 
 func (r *DnsZoneResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -328,6 +350,7 @@ func (r *DnsZoneResource) Read(ctx context.Context, req resource.ReadRequest, re
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, dnsZoneIdentityOf(dataTf))...)
 }
 
 func (r *DnsZoneResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -352,6 +375,7 @@ func (r *DnsZoneResource) Update(ctx context.Context, req resource.UpdateRequest
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, dnsZoneIdentityOf(dataTf))...)
 }
 
 func (r *DnsZoneResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -387,6 +411,7 @@ func (r *DnsZoneResource) ImportState(ctx context.Context, req resource.ImportSt
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, dnsZoneIdentityOf(dataTf))...)
 }
 
 func (r *DnsZoneResource) convertModelToApi(ctx context.Context, dataTf DnsZoneResourceModel) api.DnsZone {

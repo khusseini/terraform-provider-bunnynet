@@ -11,6 +11,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
 	"github.com/hashicorp/terraform-plugin-framework/datasource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/schema/validator"
+	"github.com/hashicorp/terraform-plugin-framework/types"
 )
 
 var _ datasource.DataSource = &DnsRecordDataSource{}
@@ -187,7 +188,7 @@ func (d *DnsRecordDataSource) Read(ctx context.Context, req datasource.ReadReque
 	if len(matches) == 1 {
 		record := matches[0]
 		record.Zone = zone.Id
-		dataResult, diags := dnsRecordApiToTf(ctx, record)
+		dataResult, diags := dnsRecordApiToTf(ctx, record, types.StringNull())
 		if diags.HasError() {
 			resp.Diagnostics.Append(diags...)
 			return
