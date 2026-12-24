@@ -15,6 +15,9 @@ import (
 	"net/http"
 )
 
+// dnsZonesPerPage is the largest page size the API allows for the list of zones.
+const dnsZonesPerPage = 1000
+
 type DnsZone struct {
 	Id                            int64       `json:"Id,omitempty"`
 	Domain                        string      `json:"Domain"`
@@ -112,46 +115,17 @@ func (c *Client) GetDnsZone(ctx context.Context, id int64) (DnsZone, error) {
 }
 
 func (c *Client) GetDnsZoneByDomain(ctx context.Context, domain string) (DnsZone, error) {
-	var data DnsZone
-
-	resp, err := c.doRequest(ctx, http.MethodGet, "/dnszone", nil)
+	zones, err := c.ListDnsZones(ctx)
 	if err != nil {
-		return data, err
+		return DnsZone{}, err
 	}
 
-	defer utils.Drain(resp.Body)
-
-	if resp.StatusCode != http.StatusOK {
-		err := extractErrorMessage(resp)
-		if err != nil {
-			return data, err
-		}
-
-		return data, errors.New("list dnszones failed with " + resp.Status)
-	}
-
-	bodyResp, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return data, err
-	}
-
-	var result struct {
-		Items []DnsZone `json:"Items"`
-	}
-
-	err = json.Unmarshal(bodyResp, &result)
-	if err != nil {
-		return data, err
-	}
-
-	utils.Drain(resp.Body) // force drain before the next request
-
-	for _, record := range result.Items {
+	for _, record := range zones {
 		if record.Domain == domain {
 			if record.DnssecEnabled {
 				info, err := c.postDnssec(ctx, record.Id)
 				if err != nil {
-					return data, err
+					return DnsZone{}, err
 				}
 
 				hydrateDnsZoneWithDnssec(&record, &info)
@@ -161,7 +135,50 @@ func (c *Client) GetDnsZoneByDomain(ctx context.Context, domain string) (DnsZone
 		}
 	}
 
-	return data, fmt.Errorf("dnszone \"%s\" not found", domain)
+	return DnsZone{}, fmt.Errorf("dnszone \"%s\" not found", domain)
+}
+
+// ListDnsZones returns every DNS zone of the account, reading the list page by page.
+func (c *Client) ListDnsZones(ctx context.Context) ([]DnsZone, error) {
+	var zones []DnsZone
+
+	for page := 1; ; page++ {
+		resp, err := c.doRequest(ctx, http.MethodGet, fmt.Sprintf("/dnszone?page=%d&perPage=%d", page, dnsZonesPerPage), nil)
+		if err != nil {
+			return nil, err
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			err := extractErrorMessage(resp)
+			utils.Drain(resp.Body)
+			if err != nil {
+				return nil, err
+			}
+
+			return nil, errors.New("list dnszones failed with " + resp.Status)
+		}
+
+		bodyResp, err := io.ReadAll(resp.Body)
+		utils.Drain(resp.Body) // force drain before the next request
+		if err != nil {
+			return nil, err
+		}
+
+		var result struct {
+			Items        []DnsZone `json:"Items"`
+			HasMoreItems bool      `json:"HasMoreItems"`
+		}
+
+		err = json.Unmarshal(bodyResp, &result)
+		if err != nil {
+			return nil, err
+		}
+
+		zones = append(zones, result.Items...)
+		if !result.HasMoreItems || len(result.Items) == 0 {
+			return zones, nil
+		}
+	}
 }
 
 func (c *Client) CreateDnsZone(ctx context.Context, data DnsZone) (DnsZone, error) {
