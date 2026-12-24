@@ -11,6 +11,7 @@ import (
 
 	"github.com/hashicorp/terraform-plugin-framework/action"
 	"github.com/hashicorp/terraform-plugin-framework/datasource"
+	"github.com/hashicorp/terraform-plugin-framework/list"
 	"github.com/hashicorp/terraform-plugin-framework/provider"
 	"github.com/hashicorp/terraform-plugin-framework/provider/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
@@ -19,6 +20,7 @@ import (
 
 var _ provider.Provider = &BunnynetProvider{}
 var _ provider.ProviderWithActions = &BunnynetProvider{}
+var _ provider.ProviderWithListResources = &BunnynetProvider{}
 
 type BunnynetProvider struct {
 	version string
@@ -109,6 +111,7 @@ func (p *BunnynetProvider) Configure(ctx context.Context, req provider.Configure
 	resp.ActionData = apiClient
 	resp.DataSourceData = apiClient
 	resp.ResourceData = apiClient
+	resp.ListResourceData = apiClient
 }
 
 func (p *BunnynetProvider) Resources(ctx context.Context) []func() resource.Resource {
@@ -155,6 +158,13 @@ func (p *BunnynetProvider) DataSources(ctx context.Context) []func() datasource.
 		NewRegionDataSource,
 		NewStorageZoneDataSource,
 		NewVideoLanguageDataSource,
+	}
+}
+
+func (p *BunnynetProvider) ListResources(ctx context.Context) []func() list.ListResource {
+	return []func() list.ListResource{
+		NewDnsRecordListResource,
+		NewDnsZoneListResource,
 	}
 }
 
