@@ -21,6 +21,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
@@ -47,6 +48,7 @@ var _ resource.Resource = &PullzoneResource{}
 var _ resource.ResourceWithConfigure = &PullzoneResource{}
 var _ resource.ResourceWithConfigValidators = &PullzoneResource{}
 var _ resource.ResourceWithImportState = &PullzoneResource{}
+var _ resource.ResourceWithIdentity = &PullzoneResource{}
 var _ resource.ResourceWithModifyPlan = &PullzoneResource{}
 
 func NewPullzoneResource() resource.Resource {
@@ -1382,6 +1384,25 @@ func (r *PullzoneResource) Schema(ctx context.Context, req resource.SchemaReques
 	}
 }
 
+// PullzoneIdentityModel is what names a Pullzone: its ID.
+type PullzoneIdentityModel struct {
+	Id types.Int64 `tfsdk:"id"`
+}
+
+func pullzoneIdentityOf(data PullzoneResourceModel) PullzoneIdentityModel {
+	return PullzoneIdentityModel{Id: data.Id}
+}
+
+func (r *PullzoneResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = identityschema.Schema{
+		Attributes: map[string]identityschema.Attribute{
+			"id": identityschema.Int64Attribute{
+				RequiredForImport: true,
+			},
+		},
+	}
+}
+
 func (r *PullzoneResource) ConfigValidators(ctx context.Context) []resource.ConfigValidator {
 	return []resource.ConfigValidator{
 		pullzoneresourcevalidator.Origin(),
@@ -1434,6 +1455,7 @@ func (r *PullzoneResource) Create(ctx context.Context, req resource.CreateReques
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, pullzoneIdentityOf(dataTf))...)
 }
 
 func (r *PullzoneResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -1462,6 +1484,7 @@ func (r *PullzoneResource) Read(ctx context.Context, req resource.ReadRequest, r
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, pullzoneIdentityOf(dataTf))...)
 }
 
 func (r *PullzoneResource) ModifyPlan(ctx context.Context, req resource.ModifyPlanRequest, resp *resource.ModifyPlanResponse) {
@@ -1528,6 +1551,7 @@ func (r *PullzoneResource) Update(ctx context.Context, req resource.UpdateReques
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, pullzoneIdentityOf(dataTf))...)
 }
 
 func (r *PullzoneResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -1567,6 +1591,7 @@ func (r *PullzoneResource) ImportState(ctx context.Context, req resource.ImportS
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, pullzoneIdentityOf(dataTf))...)
 }
 
 func (r *PullzoneResource) convertModelToApi(ctx context.Context, dataTf PullzoneResourceModel) api.Pullzone {

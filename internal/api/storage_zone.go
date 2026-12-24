@@ -222,3 +222,46 @@ func (c *Client) GetStorageZoneByName(ctx context.Context, name string) (Storage
 
 	return StorageZone{}, fmt.Errorf("storage zone \"%s\" not found", name)
 }
+
+// ListStorageZones returns every storage zone of the account, reading the list page by page.
+func (c *Client) ListStorageZones(ctx context.Context) ([]StorageZone, error) {
+	var zones []StorageZone
+
+	for page := 1; ; page++ {
+		resp, err := c.doRequest(ctx, http.MethodGet, fmt.Sprintf("/storagezone?page=%d&perPage=%d", page, listPerPage), nil)
+		if err != nil {
+			return nil, err
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			err := extractErrorMessage(resp)
+			utils.Drain(resp.Body)
+			if err != nil {
+				return nil, err
+			}
+
+			return nil, errors.New("list storage zones failed with " + resp.Status)
+		}
+
+		bodyResp, err := io.ReadAll(resp.Body)
+		utils.Drain(resp.Body)
+		if err != nil {
+			return nil, err
+		}
+
+		var result struct {
+			Items        []StorageZone `json:"Items"`
+			HasMoreItems bool          `json:"HasMoreItems"`
+		}
+
+		err = json.Unmarshal(bodyResp, &result)
+		if err != nil {
+			return nil, err
+		}
+
+		zones = append(zones, result.Items...)
+		if !result.HasMoreItems || len(result.Items) == 0 {
+			return zones, nil
+		}
+	}
+}

@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
@@ -37,6 +38,7 @@ var _ resource.Resource = &StorageZoneResource{}
 var _ resource.ResourceWithConfigure = &StorageZoneResource{}
 var _ resource.ResourceWithConfigValidators = &StorageZoneResource{}
 var _ resource.ResourceWithImportState = &StorageZoneResource{}
+var _ resource.ResourceWithIdentity = &StorageZoneResource{}
 
 func NewStorageZoneResource() resource.Resource {
 	return &StorageZoneResource{}
@@ -196,6 +198,25 @@ func (r *StorageZoneResource) Schema(ctx context.Context, req resource.SchemaReq
 	}
 }
 
+// StorageZoneIdentityModel is what names a StorageZone: its ID.
+type StorageZoneIdentityModel struct {
+	Id types.Int64 `tfsdk:"id"`
+}
+
+func storageZoneIdentityOf(data StorageZoneResourceModel) StorageZoneIdentityModel {
+	return StorageZoneIdentityModel{Id: data.Id}
+}
+
+func (r *StorageZoneResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = identityschema.Schema{
+		Attributes: map[string]identityschema.Attribute{
+			"id": identityschema.Int64Attribute{
+				RequiredForImport: true,
+			},
+		},
+	}
+}
+
 func (r *StorageZoneResource) ConfigValidators(ctx context.Context) []resource.ConfigValidator {
 	return []resource.ConfigValidator{
 		storagezoneresourcevalidator.Region(),
@@ -247,6 +268,7 @@ func (r *StorageZoneResource) Create(ctx context.Context, req resource.CreateReq
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, storageZoneIdentityOf(dataTf))...)
 }
 
 func (r *StorageZoneResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -275,6 +297,7 @@ func (r *StorageZoneResource) Read(ctx context.Context, req resource.ReadRequest
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, storageZoneIdentityOf(dataTf))...)
 }
 
 func (r *StorageZoneResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -314,6 +337,7 @@ func (r *StorageZoneResource) Update(ctx context.Context, req resource.UpdateReq
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, storageZoneIdentityOf(dataTf))...)
 }
 
 func (r *StorageZoneResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -353,6 +377,7 @@ func (r *StorageZoneResource) ImportState(ctx context.Context, req resource.Impo
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, storageZoneIdentityOf(dataTf))...)
 }
 
 func (r *StorageZoneResource) convertModelToApi(ctx context.Context, dataTf StorageZoneResourceModel) api.StorageZone {

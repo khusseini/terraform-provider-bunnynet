@@ -401,3 +401,46 @@ func (c *Client) DeletePullzone(ctx context.Context, id int64) error {
 
 	return nil
 }
+
+// ListPullzones returns every pull zone of the account, reading the list page by page.
+func (c *Client) ListPullzones(ctx context.Context) ([]Pullzone, error) {
+	var zones []Pullzone
+
+	for page := 1; ; page++ {
+		resp, err := c.doRequest(ctx, http.MethodGet, fmt.Sprintf("/pullzone?page=%d&perPage=%d", page, listPerPage), nil)
+		if err != nil {
+			return nil, err
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			err := extractErrorMessage(resp)
+			utils.Drain(resp.Body)
+			if err != nil {
+				return nil, err
+			}
+
+			return nil, errors.New("list pullzones failed with " + resp.Status)
+		}
+
+		bodyResp, err := io.ReadAll(resp.Body)
+		utils.Drain(resp.Body)
+		if err != nil {
+			return nil, err
+		}
+
+		var result struct {
+			Items        []Pullzone `json:"Items"`
+			HasMoreItems bool       `json:"HasMoreItems"`
+		}
+
+		err = json.Unmarshal(bodyResp, &result)
+		if err != nil {
+			return nil, err
+		}
+
+		zones = append(zones, result.Items...)
+		if !result.HasMoreItems || len(result.Items) == 0 {
+			return zones, nil
+		}
+	}
+}

@@ -15,8 +15,8 @@ import (
 	"net/http"
 )
 
-// dnsZonesPerPage is the largest page size the API allows for the list of zones.
-const dnsZonesPerPage = 1000
+// listPerPage is the largest page size the API allows for a list.
+const listPerPage = 1000
 
 type DnsZone struct {
 	Id                            int64       `json:"Id,omitempty"`
@@ -143,7 +143,7 @@ func (c *Client) ListDnsZones(ctx context.Context) ([]DnsZone, error) {
 	var zones []DnsZone
 
 	for page := 1; ; page++ {
-		resp, err := c.doRequest(ctx, http.MethodGet, fmt.Sprintf("/dnszone?page=%d&perPage=%d", page, dnsZonesPerPage), nil)
+		resp, err := c.doRequest(ctx, http.MethodGet, fmt.Sprintf("/dnszone?page=%d&perPage=%d", page, listPerPage), nil)
 		if err != nil {
 			return nil, err
 		}
