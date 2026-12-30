@@ -15,6 +15,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ### Changed
 - resource `pullzone_edgerule`: `priority` can't be zero;
+- resource `pullzone`: every read asks the API, so a change made elsewhere is seen by a provider that lives long;
 - resource `compute_script`: publish the script on create and on every change of its content, and fail when the live release does not hold it afterwards;
 - resource `compute_script`, `dns_script`: `content` is read from the live release, so that a script that is not published is published by the next apply;
 - data source `dns_record`: fail when more than one record matches `name` and `type`, instead of returning the first; set `id` to choose one;
