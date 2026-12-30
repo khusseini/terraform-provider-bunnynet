@@ -314,3 +314,52 @@ func (c *Client) publishComputeScript(ctx context.Context, data ComputeScript) e
 
 	return nil
 }
+
+// ListComputeScripts returns every compute script of the account that is no DNS script, reading the list page by
+// page. The scripts hold no code; GetComputeScript reads it.
+func (c *Client) ListComputeScripts(ctx context.Context) ([]ComputeScript, error) {
+	var scripts []ComputeScript
+
+	for page := 1; ; page++ {
+		resp, err := c.doRequest(ctx, http.MethodGet, fmt.Sprintf("/compute/script?page=%d&perPage=%d", page, listPerPage), nil)
+		if err != nil {
+			return nil, err
+		}
+
+		if resp.StatusCode != http.StatusOK {
+			err := extractErrorMessage(resp)
+			utils.Drain(resp.Body)
+			if err != nil {
+				return nil, err
+			}
+
+			return nil, errors.New("list compute scripts failed with " + resp.Status)
+		}
+
+		bodyResp, err := io.ReadAll(resp.Body)
+		utils.Drain(resp.Body)
+		if err != nil {
+			return nil, err
+		}
+
+		var result struct {
+			Items        []ComputeScript `json:"Items"`
+			HasMoreItems bool            `json:"HasMoreItems"`
+		}
+
+		err = json.Unmarshal(bodyResp, &result)
+		if err != nil {
+			return nil, err
+		}
+
+		for _, script := range result.Items {
+			if script.ScriptType != ScriptTypeDns {
+				scripts = append(scripts, script)
+			}
+		}
+
+		if !result.HasMoreItems || len(result.Items) == 0 {
+			return scripts, nil
+		}
+	}
+}

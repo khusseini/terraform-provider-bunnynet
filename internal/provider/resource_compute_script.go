@@ -12,6 +12,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/planmodifier"
@@ -26,6 +27,7 @@ import (
 var _ resource.Resource = &ComputeScriptResource{}
 var _ resource.ResourceWithConfigure = &ComputeScriptResource{}
 var _ resource.ResourceWithImportState = &ComputeScriptResource{}
+var _ resource.ResourceWithIdentity = &ComputeScriptResource{}
 var _ resource.ResourceWithModifyPlan = &ComputeScriptResource{}
 
 func NewComputeScriptResource() resource.Resource {
@@ -136,6 +138,25 @@ func (r *ComputeScriptResource) ModifyPlan(ctx context.Context, req resource.Mod
 	resp.Plan.SetAttribute(ctx, path.Root("release"), types.StringUnknown())
 }
 
+// ComputeScriptIdentityModel is what names a ComputeScript.
+type ComputeScriptIdentityModel struct {
+	Id types.Int64 `tfsdk:"id"`
+}
+
+func computeScriptIdentityOf(data ComputeScriptResourceModel) ComputeScriptIdentityModel {
+	return ComputeScriptIdentityModel{Id: data.Id}
+}
+
+func (r *ComputeScriptResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = identityschema.Schema{
+		Attributes: map[string]identityschema.Attribute{
+			"id": identityschema.Int64Attribute{
+				RequiredForImport: true,
+			},
+		},
+	}
+}
+
 func (r *ComputeScriptResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var dataTf ComputeScriptResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &dataTf)...)
@@ -158,6 +179,7 @@ func (r *ComputeScriptResource) Create(ctx context.Context, req resource.CreateR
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, computeScriptIdentityOf(dataTf))...)
 }
 
 func (r *ComputeScriptResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -186,6 +208,7 @@ func (r *ComputeScriptResource) Read(ctx context.Context, req resource.ReadReque
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, computeScriptIdentityOf(dataTf))...)
 }
 
 func (r *ComputeScriptResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -218,6 +241,7 @@ func (r *ComputeScriptResource) Update(ctx context.Context, req resource.UpdateR
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, computeScriptIdentityOf(dataTf))...)
 }
 
 func (r *ComputeScriptResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -258,6 +282,7 @@ func (r *ComputeScriptResource) ImportState(ctx context.Context, req resource.Im
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, computeScriptIdentityOf(dataTf))...)
 }
 
 func (r *ComputeScriptResource) convertModelToApi(ctx context.Context, dataTf ComputeScriptResourceModel) api.ComputeScript {

@@ -15,6 +15,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/booldefault"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
@@ -34,6 +35,7 @@ var _ resource.Resource = &PullzoneHostnameResource{}
 var _ resource.ResourceWithConfigure = &PullzoneHostnameResource{}
 var _ resource.ResourceWithConfigValidators = &PullzoneHostnameResource{}
 var _ resource.ResourceWithImportState = &PullzoneHostnameResource{}
+var _ resource.ResourceWithIdentity = &PullzoneHostnameResource{}
 
 func NewPullzoneHostnameResource() resource.Resource {
 	return &PullzoneHostnameResource{}
@@ -173,6 +175,29 @@ func (r *PullzoneHostnameResource) Configure(ctx context.Context, req resource.C
 	r.client = client
 }
 
+// PullzoneHostnameIdentityModel is what names a PullzoneHostname.
+type PullzoneHostnameIdentityModel struct {
+	PullzoneId types.Int64 `tfsdk:"pullzone"`
+	Id         types.Int64 `tfsdk:"id"`
+}
+
+func pullzoneHostnameIdentityOf(data PullzoneHostnameResourceModel) PullzoneHostnameIdentityModel {
+	return PullzoneHostnameIdentityModel{PullzoneId: data.PullzoneId, Id: data.Id}
+}
+
+func (r *PullzoneHostnameResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = identityschema.Schema{
+		Attributes: map[string]identityschema.Attribute{
+			"pullzone": identityschema.Int64Attribute{
+				RequiredForImport: true,
+			},
+			"id": identityschema.Int64Attribute{
+				RequiredForImport: true,
+			},
+		},
+	}
+}
+
 func (r *PullzoneHostnameResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var dataTf PullzoneHostnameResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &dataTf)...)
@@ -220,6 +245,7 @@ func (r *PullzoneHostnameResource) Create(ctx context.Context, req resource.Crea
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, pullzoneHostnameIdentityOf(dataTf))...)
 }
 
 func (r *PullzoneHostnameResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -250,6 +276,7 @@ func (r *PullzoneHostnameResource) Read(ctx context.Context, req resource.ReadRe
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, pullzoneHostnameIdentityOf(dataTf))...)
 }
 
 func (r *PullzoneHostnameResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -288,6 +315,7 @@ func (r *PullzoneHostnameResource) Update(ctx context.Context, req resource.Upda
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, pullzoneHostnameIdentityOf(dataTf))...)
 }
 
 func (r *PullzoneHostnameResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -334,6 +362,7 @@ func (r *PullzoneHostnameResource) ImportState(ctx context.Context, req resource
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, pullzoneHostnameIdentityOf(dataTf))...)
 }
 
 func (r *PullzoneHostnameResource) convertModelToApi(ctx context.Context, dataTf PullzoneHostnameResourceModel) api.PullzoneHostname {

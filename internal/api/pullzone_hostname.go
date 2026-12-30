@@ -302,3 +302,21 @@ func (c *Client) DeletePullzoneHostname(ctx context.Context, pullzoneId int64, h
 
 	return nil
 }
+
+// ListPullzoneHostnames returns the host names of a pull zone, read from the API even when the cache holds the zone.
+func (c *Client) ListPullzoneHostnames(ctx context.Context, pullzoneId int64) ([]PullzoneHostname, error) {
+	pullzoneCache.Delete(pullzoneId)
+
+	pullzone, err := c.GetPullzone(ctx, pullzoneId)
+	if err != nil {
+		return nil, err
+	}
+
+	hostnames := make([]PullzoneHostname, 0, len(pullzone.Hostnames))
+	for _, hostname := range pullzone.Hostnames {
+		hostname.PullzoneId = pullzoneId
+		hostnames = append(hostnames, hostname)
+	}
+
+	return hostnames, nil
+}

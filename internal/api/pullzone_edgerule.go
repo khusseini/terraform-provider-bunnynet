@@ -127,3 +127,21 @@ func (c *Client) DeletePullzoneEdgerule(ctx context.Context, pullzoneId int64, g
 
 	return nil
 }
+
+// ListPullzoneEdgerules returns the edge rules of a pull zone, read from the API even when the cache holds the zone.
+func (c *Client) ListPullzoneEdgerules(ctx context.Context, pullzoneId int64) ([]PullzoneEdgerule, error) {
+	pullzoneCache.Delete(pullzoneId)
+
+	pullzone, err := c.GetPullzone(ctx, pullzoneId)
+	if err != nil {
+		return nil, err
+	}
+
+	rules := make([]PullzoneEdgerule, 0, len(pullzone.Edgerules))
+	for _, edgerule := range pullzone.Edgerules {
+		edgerule.PullzoneId = pullzoneId
+		rules = append(rules, edgerule)
+	}
+
+	return rules, nil
+}

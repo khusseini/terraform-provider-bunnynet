@@ -10,6 +10,7 @@ import (
 	"github.com/bunnyway/terraform-provider-bunnynet/internal/api"
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64planmodifier"
@@ -24,6 +25,7 @@ import (
 var _ resource.Resource = &ComputeScriptVariableResource{}
 var _ resource.ResourceWithConfigure = &ComputeScriptVariableResource{}
 var _ resource.ResourceWithImportState = &ComputeScriptVariableResource{}
+var _ resource.ResourceWithIdentity = &ComputeScriptVariableResource{}
 
 func NewComputeScriptVariableResource() resource.Resource {
 	return &ComputeScriptVariableResource{}
@@ -107,6 +109,29 @@ func (r *ComputeScriptVariableResource) Configure(ctx context.Context, req resou
 	r.client = client
 }
 
+// ComputeScriptVariableIdentityModel is what names a ComputeScriptVariable.
+type ComputeScriptVariableIdentityModel struct {
+	Script types.Int64 `tfsdk:"script"`
+	Id     types.Int64 `tfsdk:"id"`
+}
+
+func computeScriptVariableIdentityOf(data ComputeScriptVariableResourceModel) ComputeScriptVariableIdentityModel {
+	return ComputeScriptVariableIdentityModel{Script: data.Script, Id: data.Id}
+}
+
+func (r *ComputeScriptVariableResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = identityschema.Schema{
+		Attributes: map[string]identityschema.Attribute{
+			"script": identityschema.Int64Attribute{
+				RequiredForImport: true,
+			},
+			"id": identityschema.Int64Attribute{
+				RequiredForImport: true,
+			},
+		},
+	}
+}
+
 func (r *ComputeScriptVariableResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var dataTf ComputeScriptVariableResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &dataTf)...)
@@ -141,6 +166,7 @@ func (r *ComputeScriptVariableResource) Create(ctx context.Context, req resource
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, computeScriptVariableIdentityOf(dataTf))...)
 }
 
 func (r *ComputeScriptVariableResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -169,6 +195,7 @@ func (r *ComputeScriptVariableResource) Read(ctx context.Context, req resource.R
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, computeScriptVariableIdentityOf(dataTf))...)
 }
 
 func (r *ComputeScriptVariableResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -195,6 +222,7 @@ func (r *ComputeScriptVariableResource) Update(ctx context.Context, req resource
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, computeScriptVariableIdentityOf(dataTf))...)
 }
 
 func (r *ComputeScriptVariableResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -248,6 +276,7 @@ func (r *ComputeScriptVariableResource) ImportState(ctx context.Context, req res
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, computeScriptVariableIdentityOf(dataTf))...)
 }
 
 func (r *ComputeScriptVariableResource) convertModelToApi(ctx context.Context, dataTf ComputeScriptVariableResourceModel) api.ComputeScriptVariable {

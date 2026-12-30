@@ -212,3 +212,46 @@ func (c *Client) DeleteComputeScriptVariable(ctx context.Context, scriptId int64
 
 	return nil
 }
+
+// ListComputeScriptVariables returns the variables of a script, in the order the API holds them.
+func (c *Client) ListComputeScriptVariables(ctx context.Context, scriptId int64) ([]ComputeScriptVariable, error) {
+	resp, err := c.doRequest(ctx, http.MethodGet, fmt.Sprintf("/compute/script/%d", scriptId), nil)
+	if err != nil {
+		return nil, err
+	}
+
+	defer utils.Drain(resp.Body)
+
+	if resp.StatusCode == http.StatusNotFound {
+		return nil, ErrNotFound
+	}
+
+	if resp.StatusCode != http.StatusOK {
+		err = extractErrorMessage(resp)
+		if err != nil {
+			return nil, err
+		}
+
+		return nil, errors.New(resp.Status)
+	}
+
+	bodyResp, err := io.ReadAll(resp.Body)
+	if err != nil {
+		return nil, err
+	}
+
+	var scriptData struct {
+		EdgeScriptVariables []ComputeScriptVariable `json:"EdgeScriptVariables"`
+	}
+
+	err = json.Unmarshal(bodyResp, &scriptData)
+	if err != nil {
+		return nil, err
+	}
+
+	for i := range scriptData.EdgeScriptVariables {
+		scriptData.EdgeScriptVariables[i].ScriptId = scriptId
+	}
+
+	return scriptData.EdgeScriptVariables, nil
+}

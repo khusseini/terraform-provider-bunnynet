@@ -166,6 +166,10 @@ func (p *BunnynetProvider) ListResources(ctx context.Context) []func() list.List
 		NewDnsRecordListResource,
 		NewDnsZoneListResource,
 		NewPullzoneListResource,
+		NewPullzoneEdgeruleListResource,
+		NewPullzoneHostnameListResource,
+		NewComputeScriptListResource,
+		NewComputeScriptVariableListResource,
 		NewStorageZoneListResource,
 	}
 }

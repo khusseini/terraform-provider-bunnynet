@@ -17,6 +17,7 @@ import (
 	"github.com/hashicorp/terraform-plugin-framework/diag"
 	"github.com/hashicorp/terraform-plugin-framework/path"
 	"github.com/hashicorp/terraform-plugin-framework/resource"
+	"github.com/hashicorp/terraform-plugin-framework/resource/identityschema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/boolplanmodifier"
 	"github.com/hashicorp/terraform-plugin-framework/resource/schema/int64default"
@@ -36,6 +37,7 @@ var _ resource.Resource = &PullzoneEdgeruleResource{}
 var _ resource.ResourceWithConfigure = &PullzoneEdgeruleResource{}
 var _ resource.ResourceWithConfigValidators = &PullzoneEdgeruleResource{}
 var _ resource.ResourceWithImportState = &PullzoneEdgeruleResource{}
+var _ resource.ResourceWithIdentity = &PullzoneEdgeruleResource{}
 
 func NewPullzoneEdgeruleResource() resource.Resource {
 	return &PullzoneEdgeruleResource{}
@@ -226,6 +228,29 @@ func (r *PullzoneEdgeruleResource) Configure(ctx context.Context, req resource.C
 	r.client = client
 }
 
+// PullzoneEdgeruleIdentityModel is what names a PullzoneEdgerule.
+type PullzoneEdgeruleIdentityModel struct {
+	PullzoneId types.Int64  `tfsdk:"pullzone"`
+	Id         types.String `tfsdk:"id"`
+}
+
+func pullzoneEdgeruleIdentityOf(data PullzoneEdgeruleResourceModel) PullzoneEdgeruleIdentityModel {
+	return PullzoneEdgeruleIdentityModel{PullzoneId: data.PullzoneId, Id: data.Id}
+}
+
+func (r *PullzoneEdgeruleResource) IdentitySchema(ctx context.Context, req resource.IdentitySchemaRequest, resp *resource.IdentitySchemaResponse) {
+	resp.IdentitySchema = identityschema.Schema{
+		Attributes: map[string]identityschema.Attribute{
+			"pullzone": identityschema.Int64Attribute{
+				RequiredForImport: true,
+			},
+			"id": identityschema.StringAttribute{
+				RequiredForImport: true,
+			},
+		},
+	}
+}
+
 func (r *PullzoneEdgeruleResource) Create(ctx context.Context, req resource.CreateRequest, resp *resource.CreateResponse) {
 	var dataTf PullzoneEdgeruleResourceModel
 	resp.Diagnostics.Append(req.Plan.Get(ctx, &dataTf)...)
@@ -251,6 +276,7 @@ func (r *PullzoneEdgeruleResource) Create(ctx context.Context, req resource.Crea
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, pullzoneEdgeruleIdentityOf(dataTf))...)
 }
 
 func (r *PullzoneEdgeruleResource) Read(ctx context.Context, req resource.ReadRequest, resp *resource.ReadResponse) {
@@ -281,6 +307,7 @@ func (r *PullzoneEdgeruleResource) Read(ctx context.Context, req resource.ReadRe
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, pullzoneEdgeruleIdentityOf(dataTf))...)
 }
 
 func (r *PullzoneEdgeruleResource) Update(ctx context.Context, req resource.UpdateRequest, resp *resource.UpdateResponse) {
@@ -307,6 +334,7 @@ func (r *PullzoneEdgeruleResource) Update(ctx context.Context, req resource.Upda
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, pullzoneEdgeruleIdentityOf(dataTf))...)
 }
 
 func (r *PullzoneEdgeruleResource) Delete(ctx context.Context, req resource.DeleteRequest, resp *resource.DeleteResponse) {
@@ -351,6 +379,7 @@ func (r *PullzoneEdgeruleResource) ImportState(ctx context.Context, req resource
 	}
 
 	resp.Diagnostics.Append(resp.State.Set(ctx, &dataTf)...)
+	resp.Diagnostics.Append(resp.Identity.Set(ctx, pullzoneEdgeruleIdentityOf(dataTf))...)
 }
 
 func (r *PullzoneEdgeruleResource) convertModelToApi(ctx context.Context, dataTf PullzoneEdgeruleResourceModel) api.PullzoneEdgerule {
