@@ -33,25 +33,15 @@ func (c *Client) GetComputeScript(ctx context.Context, id int64) (ComputeScript,
 		return data, err
 	}
 
-	// code
-	code, err := c.getComputeScriptCode(ctx, id)
-	if err != nil {
+	// A script serves its live release only, so that is its content: empty without one, so that the next apply
+	// publishes a script whose publish failed or whose release is gone.
+	release, err := c.GetComputeScriptActiveRelease(ctx, id)
+	if err != nil && !errors.Is(err, ErrNotFound) {
 		return data, err
 	}
 
-	data.Content = code
-
-	// current release
-	if data.CurrentReleaseId > 0 {
-		release, err := c.GetComputeScriptActiveRelease(ctx, data.Id)
-		if err != nil {
-			if !errors.Is(err, ErrNotFound) {
-				return data, err
-			}
-		} else {
-			data.Release = release.Uuid
-		}
-	}
+	data.Content = release.Code
+	data.Release = release.Uuid
 
 	return data, nil
 }
@@ -89,39 +79,6 @@ func (c *Client) getComputeScriptInfo(ctx context.Context, id int64) (ComputeScr
 	}
 
 	return data, nil
-}
-
-func (c *Client) getComputeScriptCode(ctx context.Context, id int64) (string, error) {
-	resp, err := c.doRequest(ctx, http.MethodGet, fmt.Sprintf("/compute/script/%d/code", id), nil)
-	if err != nil {
-		return "", err
-	}
-
-	defer utils.Drain(resp.Body)
-
-	if resp.StatusCode != http.StatusOK {
-		err = extractErrorMessage(resp)
-		if err != nil {
-			return "", err
-		}
-		return "", errors.New(resp.Status)
-	}
-
-	bodyResp, err := io.ReadAll(resp.Body)
-	if err != nil {
-		return "", err
-	}
-
-	var data struct {
-		Code string `json:"code"`
-	}
-
-	err = json.Unmarshal(bodyResp, &data)
-	if err != nil {
-		return "", err
-	}
-
-	return data.Code, nil
 }
 
 func (c *Client) CreateComputeScript(ctx context.Context, dataApi ComputeScript) (ComputeScript, error) {

@@ -131,7 +131,8 @@ func (r *ComputeScriptResource) ModifyPlan(ctx context.Context, req resource.Mod
 	req.State.GetAttribute(ctx, path.Root("content"), &contentState)
 	req.Plan.GetAttribute(ctx, path.Root("content"), &contentPlan)
 
-	if contentState == "" || contentPlan == "" || contentState == contentPlan {
+	// An empty content in the state is a script with no live release, which the apply publishes.
+	if req.State.Raw.IsNull() || contentPlan == "" || contentState == contentPlan {
 		return
 	}
 

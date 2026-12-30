@@ -16,6 +16,7 @@ The format is based on [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 ### Changed
 - resource `pullzone_edgerule`: `priority` can't be zero;
 - resource `compute_script`: publish the script on create and on every change of its content;
+- resource `compute_script`, `dns_script`: `content` is read from the live release, so that a script that is not published is published by the next apply;
 - data source `dns_record`: fail when more than one record matches `name` and `type`, instead of returning the first; set `id` to choose one;
 - data source `dns_record`: read the zone from the API instead of the cache, so a record added since the last read is seen;
 
