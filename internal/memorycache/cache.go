@@ -5,43 +5,64 @@ package memorycache
 
 import (
 	"sync"
+	"time"
 )
+
+// lifetime is how long an answer is served: long enough for the reads of one run to share it, short enough that a
+// process which lives long sees a change made elsewhere at its next run.
+const lifetime = 5 * time.Second
 
 type Storage[K comparable, V any] struct {
 	mu    sync.Mutex
-	items map[K]V
+	items map[K]entry[V]
+	// drops counts the drops of each key, so that an answer asked for before a drop is not kept after it.
+	drops map[K]uint64
+	now   func() time.Time
+}
+
+type entry[V any] struct {
+	value V
+	// asked is when the request for the value began: the value is at least that old.
+	asked time.Time
 }
 
 func New[K comparable, V any]() *Storage[K, V] {
-	s := Storage[K, V]{
-		items: make(map[K]V, 32),
+	return &Storage[K, V]{
+		items: make(map[K]entry[V], 32),
+		drops: make(map[K]uint64),
+		now:   time.Now,
 	}
-
-	return &s
 }
 
-func (s *Storage[K, V]) Get(key K) (*V, bool) {
-	defer s.mu.Unlock()
+// Get returns the value of the key while it is fresh. Otherwise the caller asks for the value and hands it to
+// keep, which holds it unless the key was dropped since this call, or holds the answer of a later request.
+func (s *Storage[K, V]) Get(key K) (value *V, keep func(V), ok bool) {
 	s.mu.Lock()
+	defer s.mu.Unlock()
 
-	v, ok := s.items[key]
-	if !ok {
-		return nil, false
+	asked := s.now()
+	if e, found := s.items[key]; found && asked.Sub(e.asked) < lifetime {
+		return &e.value, nil, true
 	}
 
-	return &v, true
-}
+	drops := s.drops[key]
 
-func (s *Storage[K, V]) Set(key K, value V) {
-	defer s.mu.Unlock()
-	s.mu.Lock()
+	return nil, func(v V) {
+		s.mu.Lock()
+		defer s.mu.Unlock()
 
-	s.items[key] = value
+		if s.drops[key] != drops || s.items[key].asked.After(asked) {
+			return
+		}
+
+		s.items[key] = entry[V]{value: v, asked: asked}
+	}, false
 }
 
 func (s *Storage[K, V]) Delete(key K) {
-	defer s.mu.Unlock()
 	s.mu.Lock()
+	defer s.mu.Unlock()
 
+	s.drops[key]++
 	delete(s.items, key)
 }

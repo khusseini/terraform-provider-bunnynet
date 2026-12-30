@@ -196,16 +196,9 @@ func init() {
 	}
 }
 
-// RefreshPullzone reads the pull zone from the API even when the cache holds it, and keeps the answer for the
-// reads that follow. The cache has no expiry, so a process that lives long would never see a change made elsewhere.
-func (c *Client) RefreshPullzone(ctx context.Context, id int64) (Pullzone, error) {
-	pullzoneCache.Delete(id)
-
-	return c.GetPullzone(ctx, id)
-}
-
 func (c *Client) GetPullzone(ctx context.Context, id int64) (Pullzone, error) {
-	if v, ok := pullzoneCache.Get(id); ok {
+	v, keep, ok := pullzoneCache.Get(id)
+	if ok {
 		tflog.Debug(ctx, fmt.Sprintf("pullzoneCache.Get(%d)", id))
 		return *v, nil
 	}
@@ -242,7 +235,7 @@ func (c *Client) GetPullzone(ctx context.Context, id int64) (Pullzone, error) {
 		return data, err
 	}
 
-	pullzoneCache.Set(id, data)
+	keep(data)
 
 	return data, nil
 }

@@ -61,7 +61,8 @@ func (c *Client) GetDnsZoneFresh(ctx context.Context, id int64) (DnsZone, error)
 }
 
 func (c *Client) GetDnsZone(ctx context.Context, id int64) (DnsZone, error) {
-	if v, ok := dnsCache.Get(id); ok {
+	v, keep, ok := dnsCache.Get(id)
+	if ok {
 		tflog.Debug(ctx, fmt.Sprintf("dnsCache.Get(%d)", id))
 		return *v, nil
 	}
@@ -109,7 +110,7 @@ func (c *Client) GetDnsZone(ctx context.Context, id int64) (DnsZone, error) {
 		hydrateDnsZoneWithDnssec(&data, &info)
 	}
 
-	dnsCache.Set(id, data)
+	keep(data)
 
 	return data, nil
 }
@@ -277,6 +278,9 @@ func (c *Client) UpdateDnsZone(ctx context.Context, dataApi DnsZone) (DnsZone, e
 			return DnsZone{}, err
 		}
 	}
+
+	// a read that ran beside the write may have kept the zone as it was before it
+	dnsCache.Delete(id)
 
 	dataApiResult, err := c.GetDnsZone(ctx, id)
 	if err != nil {

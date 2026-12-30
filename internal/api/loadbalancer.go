@@ -85,7 +85,8 @@ func (c *Client) GetLoadbalancer(ctx context.Context, id int64) (Loadbalancer, e
 	loadbalancerMutex.Lock(id)
 	defer loadbalancerMutex.Unlock(id)
 
-	if v, ok := loadbalancerCache.Get(id); ok {
+	v, keep, ok := loadbalancerCache.Get(id)
+	if ok {
 		tflog.Debug(ctx, fmt.Sprintf("loadbalancerCache.Get(%d)", id))
 		return *v, nil
 	}
@@ -137,7 +138,7 @@ func (c *Client) GetLoadbalancer(ctx context.Context, id int64) (Loadbalancer, e
 
 	loadbalancerSort(&data)
 
-	loadbalancerCache.Set(data.Id, data)
+	keep(data)
 
 	return data, nil
 }
