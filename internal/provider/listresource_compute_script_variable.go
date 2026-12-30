@@ -5,6 +5,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/bunnyway/terraform-provider-bunnynet/internal/api"
@@ -78,6 +79,12 @@ func (l *ComputeScriptVariableListResource) List(ctx context.Context, req list.L
 	}
 
 	variables, err := l.client.ListComputeScriptVariables(ctx, config.Script.ValueInt64())
+	if errors.Is(err, api.ErrNotFound) {
+		// what lives under a parent that is gone is gone with it
+		stream.Results = func(push func(list.ListResult) bool) {}
+		return
+	}
+
 	if err != nil {
 		stream.Results = list.ListResultsStreamDiagnostics(diagnosticsOf("Error listing compute script variables", err))
 		return

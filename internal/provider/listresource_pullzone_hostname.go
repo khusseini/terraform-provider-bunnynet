@@ -5,6 +5,7 @@ package provider
 
 import (
 	"context"
+	"errors"
 	"fmt"
 
 	"github.com/bunnyway/terraform-provider-bunnynet/internal/api"
@@ -78,6 +79,12 @@ func (l *PullzoneHostnameListResource) List(ctx context.Context, req list.ListRe
 	}
 
 	hostnames, err := l.client.ListPullzoneHostnames(ctx, config.Pullzone.ValueInt64())
+	if errors.Is(err, api.ErrNotFound) {
+		// what lives under a parent that is gone is gone with it
+		stream.Results = func(push func(list.ListResult) bool) {}
+		return
+	}
+
 	if err != nil {
 		stream.Results = list.ListResultsStreamDiagnostics(diagnosticsOf("Error listing host names", err))
 		return
