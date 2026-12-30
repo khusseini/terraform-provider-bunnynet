@@ -5,6 +5,7 @@ package api
 
 import (
 	"context"
+	"encoding/json"
 	"net/http"
 	"net/http/httptest"
 	"strings"
@@ -13,7 +14,7 @@ import (
 
 // A script serves its published release only, so a create and every change of the code publish it, once.
 func TestComputeScriptIsPublishedOnCreateAndOnUpdate(t *testing.T) {
-	published := 0
+	published, code := 0, ""
 	server := httptest.NewServer(http.HandlerFunc(func(w http.ResponseWriter, r *http.Request) {
 		switch {
 		case strings.HasSuffix(r.URL.Path, "/publish"):
@@ -22,10 +23,15 @@ func TestComputeScriptIsPublishedOnCreateAndOnUpdate(t *testing.T) {
 		case r.Method == http.MethodPost && r.URL.Path == "/compute/script":
 			w.WriteHeader(http.StatusCreated)
 			_, _ = w.Write([]byte(`{"Id":1}`))
-		case r.Method == http.MethodPost:
+		case strings.HasSuffix(r.URL.Path, "/releases/active"):
+			_ = json.NewEncoder(w).Encode(ComputeScriptRelease{Uuid: "u", Code: code})
+		case r.Method == http.MethodPost && strings.HasSuffix(r.URL.Path, "/code"):
+			var body struct{ Code string }
+			_ = json.NewDecoder(r.Body).Decode(&body)
+			code = body.Code
 			w.WriteHeader(http.StatusNoContent)
-		case strings.HasSuffix(r.URL.Path, "/code"):
-			_, _ = w.Write([]byte(`{"code":"a"}`))
+		case r.Method == http.MethodPost:
+			w.WriteHeader(http.StatusOK)
 		default:
 			_, _ = w.Write([]byte(`{"Id":1}`))
 		}

@@ -92,7 +92,7 @@ func (c *Client) CreateComputeScript(ctx context.Context, dataApi ComputeScript)
 		return dataApiResult, err
 	}
 
-	err = c.publishComputeScript(ctx, dataApiResult)
+	err = c.publishAndReadBack(ctx, dataApiResult.Id, dataApi.Content)
 	if err != nil {
 		return dataApiResult, err
 	}
@@ -186,7 +186,7 @@ func (c *Client) UpdateComputeScript(ctx context.Context, data ComputeScript, pr
 			return data, err
 		}
 
-		err = c.publishComputeScript(ctx, data)
+		err = c.publishAndReadBack(ctx, id, data.Content)
 		if err != nil {
 			return data, err
 		}
@@ -240,6 +240,25 @@ func (c *Client) DeleteComputeScript(ctx context.Context, id int64) error {
 			return err
 		}
 		return errors.New(resp.Status)
+	}
+
+	return nil
+}
+
+// publishAndReadBack publishes the draft and reads the live release: a publish can succeed and change nothing, and
+// another run can write its draft in between.
+func (c *Client) publishAndReadBack(ctx context.Context, id int64, content string) error {
+	if err := c.publishComputeScript(ctx, ComputeScript{Id: id}); err != nil {
+		return err
+	}
+
+	release, err := c.GetComputeScriptActiveRelease(ctx, id)
+	if err != nil {
+		return fmt.Errorf("read the published release of script %d: %w", id, err)
+	}
+
+	if release.Code != content {
+		return fmt.Errorf("script %d was published, but its live release does not hold the configured content; apply again", id)
 	}
 
 	return nil

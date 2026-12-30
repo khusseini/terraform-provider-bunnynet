@@ -17,6 +17,9 @@ type scriptStub struct {
 	draft, live string
 	fail        bool
 	published   int
+	// ignore answers a publish with success and changes nothing; other is a draft another run writes right before it.
+	ignore bool
+	other  string
 }
 
 func (s *scriptStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
@@ -24,7 +27,13 @@ func (s *scriptStub) ServeHTTP(w http.ResponseWriter, r *http.Request) {
 	case strings.HasSuffix(r.URL.Path, "/publish") && s.fail:
 		w.WriteHeader(http.StatusInternalServerError)
 	case strings.HasSuffix(r.URL.Path, "/publish"):
-		s.live, s.published = s.draft, s.published+1
+		if s.other != "" {
+			s.draft = s.other
+		}
+		if !s.ignore {
+			s.live = s.draft
+		}
+		s.published++
 		w.WriteHeader(http.StatusNoContent)
 	case strings.HasSuffix(r.URL.Path, "/releases/active") && s.live == "":
 		w.WriteHeader(http.StatusNotFound)
@@ -88,5 +97,25 @@ func TestComputeScriptWithoutItsReleaseDiffersUntilPublished(t *testing.T) {
 		if !apply() || stub.live != "a" {
 			t.Errorf("%s: not published again, live %q", name, stub.live)
 		}
+	}
+}
+
+// A publish that succeeds but leaves another code live ends the call with an error.
+func TestComputeScriptPublishIsReadBack(t *testing.T) {
+	for name, stub := range map[string]*scriptStub{
+		"publish changes nothing":  {ignore: true},
+		"another draft in between": {other: "theirs"},
+	} {
+		server := httptest.NewServer(stub)
+		client := NewClient("key", server.URL, server.URL, "test")
+		ctx := context.Background()
+		wish := ComputeScript{Id: 1, Name: "guard", Content: "a"}
+		if _, err := client.CreateComputeScript(ctx, wish); err == nil {
+			t.Errorf("%s: create ended without an error", name)
+		}
+		if _, err := client.UpdateComputeScript(ctx, wish, ComputeScript{Id: 1, Name: "guard"}); err == nil {
+			t.Errorf("%s: update ended without an error", name)
+		}
+		server.Close()
 	}
 }
