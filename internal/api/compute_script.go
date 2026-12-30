@@ -135,7 +135,10 @@ func (c *Client) CreateComputeScript(ctx context.Context, dataApi ComputeScript)
 		return dataApiResult, err
 	}
 
-	// @TODO should we publish the script on creation?
+	err = c.publishComputeScript(ctx, dataApiResult)
+	if err != nil {
+		return dataApiResult, err
+	}
 
 	return c.GetComputeScript(ctx, dataApiResult.Id)
 }
@@ -226,12 +229,9 @@ func (c *Client) UpdateComputeScript(ctx context.Context, data ComputeScript, pr
 			return data, err
 		}
 
-		// publish script
-		if previousData.CurrentReleaseId > 0 {
-			err = c.publishComputeScript(ctx, data)
-			if err != nil {
-				return data, err
-			}
+		err = c.publishComputeScript(ctx, data)
+		if err != nil {
+			return data, err
 		}
 	}
 
