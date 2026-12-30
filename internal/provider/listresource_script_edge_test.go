@@ -35,14 +35,25 @@ func TestFilterComputeScriptVariables(t *testing.T) {
 }
 
 func TestFilterPullzoneEdgerules(t *testing.T) {
-	rules := []api.PullzoneEdgerule{{Id: "a", Description: "gate"}, {Id: "b", Description: "gate two"}}
+	rules := []api.PullzoneEdgerule{
+		{Id: "a", Description: "gate", OrderIndex: 1},
+		{Id: "b", Description: "gate", OrderIndex: 2},
+		{Id: "c", Description: "gate two", OrderIndex: 1},
+	}
+	none := PullzoneEdgeruleListModel{Description: types.StringNull(), Priority: types.Int64Null()}
 
-	if got := filterPullzoneEdgerules(rules, types.StringNull()); len(got) != 2 {
-		t.Errorf("no description lists %d rules, want 2", len(got))
+	if got := filterPullzoneEdgerules(rules, none); len(got) != 3 {
+		t.Errorf("no filter lists %d rules, want 3", len(got))
 	}
 
-	if got := filterPullzoneEdgerules(rules, types.StringValue("gate")); len(got) != 1 || got[0].Id != "a" {
-		t.Errorf("a description lists %v, want exactly the rule a", got)
+	byDescription := PullzoneEdgeruleListModel{Description: types.StringValue("gate"), Priority: types.Int64Null()}
+	if got := filterPullzoneEdgerules(rules, byDescription); len(got) != 2 {
+		t.Errorf("a description lists %v, want the rules a and b, not the one it is a prefix of", got)
+	}
+
+	both := PullzoneEdgeruleListModel{Description: types.StringValue("gate"), Priority: types.Int64Value(2)}
+	if got := filterPullzoneEdgerules(rules, both); len(got) != 1 || got[0].Id != "b" {
+		t.Errorf("a description and a priority list %v, want exactly the rule b", got)
 	}
 }
 
